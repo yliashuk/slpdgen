@@ -4,6 +4,8 @@
 #include <memory>
 #include <string>
 #include <optional>
+#include <cstdint>
+
 using namespace std;
 
 struct FieldInfo
