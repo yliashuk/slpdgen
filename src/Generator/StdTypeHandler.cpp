@@ -19,7 +19,7 @@ optional<pair<string, SizeExprPtr> > StdTypeHandler::checkType(string slpdType, 
         size_t size = strtol(slpdType.substr(1, slpdType.size()).data(), NULL, 10);
         string prefixT = slpdType[0] == 'u' ? "u" : "";
 
-        if(size % 8 && isArray) // use slpd_bit_field type for bit array elements
+        if(roundUp(size) != size && isArray) // use slpd_bit_field type for bit array elements
         {
             string type = bitfieldArrayType({slpdType[0]}, size);
             BitType bitType = {type, intType(prefixT, roundUp(size)), size};
@@ -33,7 +33,7 @@ optional<pair<string, SizeExprPtr> > StdTypeHandler::checkType(string slpdType, 
     return {};
 }
 
-int StdTypeHandler::roundUp(int number)
+size_t StdTypeHandler::roundUp(size_t number)
 {
     std::set<uint8_t> values = {8, 16, 32, 64};
     auto it = values.lower_bound(number);

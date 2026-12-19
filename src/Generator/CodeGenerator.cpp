@@ -53,6 +53,7 @@ void CodeGenerator::generate()
     _handlerGen.reset(new MsgHandlerGen(_options, enumErrorCode(), _header));
 
     analizeRules();
+    computeGlobalOffsets();
     checkAndSetUsedCopyMethods();
 
     if(_options.isCpp) {
@@ -142,10 +143,6 @@ ComplexTypeDescription CodeGenerator::structDecl(Struct& IntermediateStruct, Com
         decl.setPrefix(toLower(_fName));
     }
 
-    if(type == ComplexType::Message) {
-        decl.addContextOffset(_header.size());
-    }
-
     decl.setBlockType(type);
     decl.setName(IntermediateStruct.name);
     for(auto var: IntermediateStruct.fields)
@@ -162,7 +159,6 @@ ComplexTypeDescription CodeGenerator::structDecl(Struct& IntermediateStruct, Com
                 if(it->second == FieldType::Struct)
                 {
                     auto p = findByName(_structDeclarations, fType);
-                    setupCopyOptions(var, *p, _header.size() + decl.size());
                     decl.addField(var, {p->getName(), FieldType::Struct}, p->size());
                 }
                 else if(it->second == FieldType::Enum)
@@ -190,6 +186,48 @@ ComplexTypeDescription CodeGenerator::structDecl(Struct& IntermediateStruct, Com
     return decl;
 }
 
+void CodeGenerator::computeGlobalOffsets()
+{
+    auto computeOffsets = [this](auto& self, ComplexTypeDescription& target)
+        -> std::vector<SizeExprPtr>
+    {
+        if(!target.globalOffsets().empty())
+        {
+            return target.globalOffsets();
+        }
+
+        vector<SizeExprPtr> offsets;
+        for(auto& str: _structDeclarations)
+        {
+            for(auto& field : str.fields())
+            {
+                if(field.type.first == target.getName())
+                {
+                    if(str.globalOffsets().empty())
+                    {
+                        str.addGlobalOffsets(self(self, str));
+                    }
+                    if(target.alignedCopyPreferred())
+                    {
+                        target.setAlignedCopyPreferred(str.alignedCopyPreferred());
+                        if(field.info.isArray() && !target.size()->isMultipleOf(8))
+                        {
+                            target.setAlignedCopyPreferred(false);
+                        }
+                    }
+                    offsets += str.globalOffsets(field);
+                }
+            }
+        }
+        return offsets.empty() ? vector{_header.size()} : offsets;
+    };
+
+    for(auto& str: _structDeclarations)
+    {
+        str.setGlobalOffsets(computeOffsets(computeOffsets, str));
+    }
+}
+
 void CodeGenerator::checkAndSetUsedCopyMethods()
 {
     auto checkFieldMethod = [=](bool usedAlignedCopy)
@@ -209,16 +247,6 @@ void CodeGenerator::checkAndSetUsedCopyMethods()
         {
             checkFieldMethod(decl.shouldUseAlignedCopy(field));
         }
-    }
-}
-
-void CodeGenerator::setupCopyOptions(const StructFieldInfo &info,
-                                     ComplexTypeDescription &type, SizeExprPtr offset)
-{
-    if(info.second.isArray() && !type.size()->isMultipleOf(8)) {
-        type.setAlignedCopyPreferred(false);
-    } else {
-        type.addContextOffset(offset);
     }
 }
 

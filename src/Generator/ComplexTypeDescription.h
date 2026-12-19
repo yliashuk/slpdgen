@@ -36,6 +36,8 @@ public:
     void setOption(AppOptions options);
 
     void setBlockType(ComplexType type);
+    ComplexType getBlockType();
+
     void setPrefix(string prefix);
 
     void setName(string _name);
@@ -45,7 +47,11 @@ public:
 
     SizeExprPtr size() const;
 
-    void addContextOffset(SizeExprPtr offset);
+    vector<SizeExprPtr> globalOffsets(const ComplexField& field) const;
+    vector<SizeExprPtr> globalOffsets() const;
+    void addGlobalOffset(SizeExprPtr offset);
+    void addGlobalOffsets(std::vector<SizeExprPtr> offsets);
+    void setGlobalOffsets(const vector<SizeExprPtr>& offsets);
 
     void addField(StructFieldInfo data,
                   pair<string, FieldType> type,
@@ -68,6 +74,7 @@ public:
     Function compareFun();
 
     void setAlignedCopyPreferred(bool state);
+    bool alignedCopyPreferred() const;
     bool shouldUseAlignedCopy(const ComplexField &field) const;
 
 private:

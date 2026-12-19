@@ -49,9 +49,8 @@ private:
 
     ComplexTypeDescription structDecl(Struct &IntermediateStruct, ComplexType type);
 
+    void computeGlobalOffsets();
     void checkAndSetUsedCopyMethods();
-    void setupCopyOptions(const StructFieldInfo &info, ComplexTypeDescription &type,
-                          SizeExprPtr offset);
 
     string getVersion();
 

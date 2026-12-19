@@ -14,6 +14,11 @@ void ComplexTypeDescription::setBlockType(ComplexType type)
     this->_blockType = type;
 }
 
+ComplexType ComplexTypeDescription::getBlockType()
+{
+    return _blockType;
+}
+
 void ComplexTypeDescription::setName(string name)
 {
     this->_name = name;
@@ -37,9 +42,41 @@ SizeExprPtr ComplexTypeDescription::size() const
     return size;
 }
 
-void ComplexTypeDescription::addContextOffset(SizeExprPtr offset)
+vector<SizeExprPtr> ComplexTypeDescription::globalOffsets(const ComplexField &field) const
+{
+    auto size = 0_lit;
+    for(const auto& currentField : _fields)
+    {
+        if(currentField.name == field.name) { break; }
+        size += currentField.bitSize;
+    }
+
+    auto offsets = _contextOffsets;
+    for(auto& offset : offsets)
+    {
+        offset += size;
+    }
+    return offsets;
+}
+
+vector<SizeExprPtr> ComplexTypeDescription::globalOffsets() const
+{
+    return _contextOffsets;
+}
+
+void ComplexTypeDescription::addGlobalOffset(SizeExprPtr offset)
 {
     _contextOffsets.push_back(offset);
+}
+
+void ComplexTypeDescription::addGlobalOffsets(std::vector<SizeExprPtr> offsets)
+{
+    _contextOffsets += offsets;
+}
+
+void ComplexTypeDescription::setGlobalOffsets(const vector<SizeExprPtr>& offsets)
+{
+    _contextOffsets = offsets;
 }
 
 void ComplexTypeDescription::addField(StructFieldInfo info,
@@ -578,6 +615,11 @@ void ComplexTypeDescription::setAlignedCopyPreferred(bool state)
     _isAlignedCopyPreferred = state;
 }
 
+bool ComplexTypeDescription::alignedCopyPreferred() const
+{
+    return _isAlignedCopyPreferred;
+}
+
 bool ComplexTypeDescription::shouldUseAlignedCopy(const ComplexField &field) const
 {
     if(!_isAlignedCopyPreferred) { return false; }
@@ -587,27 +629,12 @@ bool ComplexTypeDescription::shouldUseAlignedCopy(const ComplexField &field) con
 
     if(!isAligned) { return false; }
 
-    SizeExprPtr size = 0_lit;
-
-    if(_contextOffsets.size() == 1)
+    for(const auto& offset : globalOffsets(field))
     {
-        size = _contextOffsets[0];
-    }
-    else
-    {
-        for(const auto& offset : _contextOffsets)
-        {
-            if(!offset->isMultipleOf(8)) {return false;}
-        }
+        if(!offset->isMultipleOf(8)) {return false;}
     }
 
-    for(const auto& currentField : _fields)
-    {
-        if(currentField.name == field.name) { break; }
-        size += currentField.bitSize;
-    }
-
-    return size->isMultipleOf(8);
+    return true;
 }
 
 bool ComplexTypeDescription::isCppBoolDynamicArray(const ComplexField &field)
