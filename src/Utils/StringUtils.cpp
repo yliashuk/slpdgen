@@ -22,14 +22,11 @@ String Utils::fmt(const String &format, const Strings &args)
 
     for (size_t i = 0; i < format.length(); ++i)
     {
-        if (format[i] == '%' && i + 1 < format.length())
+        if (format[i] == '%' && i + 1 < format.length() && arg_index < args.size())
         {
             if (format[i + 1] == 's')
             {
-                if (arg_index < args.size())
-                {
-                    result += args[arg_index++];
-                }
+                result += args[arg_index++];
                 i++; // Skip 's'
             } else if (format[i + 1] == '{')
             {
@@ -38,7 +35,7 @@ String Utils::fmt(const String &format, const Strings &args)
                     std::string block = format.substr(i + 2, end - (i + 2));
                     size_t pos = block.find("%s");
 
-                    if (pos != std::string::npos && arg_index < args.size())
+                    if (pos != std::string::npos)
                     {
                         if (!args[arg_index].empty())
                         {
