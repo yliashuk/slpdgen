@@ -4,6 +4,7 @@
 #include <vector>
 #include <string>
 #include "Analyzer/Formater.h"
+#include "AppOptions.h"
 #include "SizeExpr.h"
 #include "CppConstructs/ForLoopCpp.h"
 #include "CppConstructs/FunctionCpp.h"
@@ -43,6 +44,7 @@ class CalcSizeHelper
 {
 public:
     CalcSizeHelper() = delete;
+    static void SetOptions(AppOptions options);
 
     static Strings calcSizeLoop(string typePrefix, ComplexField field,
                                 FunType type);
@@ -63,7 +65,10 @@ public:
 
     static Strings cSizeDef();
 
+    static SizeExprPtr arrayElementCount(const FieldInfo& info);
+
 private:
+    inline static AppOptions _options{};
     static ForLoopCpp calcSizeLoopDecl(ComplexField field, FunType type);
     static vector<string> accumulateSize(ComplexField field);
     static string fieldSize(ComplexField field, FunType type);

@@ -1,8 +1,8 @@
 #include "StructFieldData.h"
 
-bool FieldInfo::isArray() const {return sizeVar || constantSize ;}
+bool FieldInfo::isArray() const {return lenField || constantLen ;}
 
-bool FieldInfo::hasDynamicSize() const { return sizeVar.has_value(); }
+bool FieldInfo::hasDynamicSize() const { return lenField.has_value(); }
 
 FieldInfoBuilder &FieldInfoBuilder::setCommon(string type, string VarName)
 {
@@ -13,13 +13,13 @@ FieldInfoBuilder &FieldInfoBuilder::setCommon(string type, string VarName)
 
 FieldInfoBuilder &FieldInfoBuilder::setArraySize(string str)
 {
-    this->_FieldInfo.sizeVar = str;
+    this->_FieldInfo.lenField = str;
     return *this;
 }
 
 FieldInfoBuilder &FieldInfoBuilder::setArraySize(uint64_t num)
 {
-    this->_FieldInfo.constantSize = num;
+    this->_FieldInfo.constantLen = num;
     return *this;
 }
 

@@ -12,9 +12,12 @@ struct FieldInfo
 {
     string name;
     string type;
-    std::optional<string> sizeVar;
-    std::optional<uint64_t> constantSize;
+
+    std::optional<string> lenField;        // Obj var[numObj]
+    std::optional<uint64_t> constantLen;   // Obj var[16]
+
     std::optional<string> specialType; //"local" or "remote"
+
     std::optional<uint64_t> initValue;
     std::optional<uint64_t> fromVal;
     std::optional<uint64_t> toVal;

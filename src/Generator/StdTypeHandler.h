@@ -32,7 +32,6 @@ private:
 
     std::vector<BitType> _bitFieldTypes;
 
-    static bool isSlpdType(std::string type);
     static size_t roundUp(size_t number);
     static std::string intType(std::string prefixT, size_t size);
     static std::string bitfieldArrayType(std::string prefixT, size_t size);

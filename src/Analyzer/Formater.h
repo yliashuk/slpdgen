@@ -31,6 +31,12 @@ struct Struct
     vector<StructFieldInfo> fields;
 };
 
+struct Constant
+{
+    string name;
+    string value;
+};
+
 class Formater
 {
 public:
@@ -42,18 +48,21 @@ public:
     ComplexStatus addStructDeclaration(StructType strTp, string structName);
     ComplexStatus addStructField(StructType strTp, string currBlockName, FieldInfo fieldInfo);
     ComplexStatus addRule(Rule rule, bool hasReverse = false);
+    ComplexStatus addConstant(string name, string value);
 
     string toJson() const;
 
+    vector<Constant> constantsList;
     vector<Enum> enumList, codeList, typeList;
     vector<Struct> structList, packetList ,headerList;
     vector<Rule> rules;
+
+    static std::vector<FieldInfo> desugarField(FieldInfo field);
 
 private:
     ComplexStatus checkRule(Rule rule);
 
     Status addStructToList(vector<Struct>& list, string structName);
-
     Status addFieldToStruct(vector<Struct>& list, string structName,
                             FieldInfo dataStruct);
 };

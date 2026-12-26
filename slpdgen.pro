@@ -44,9 +44,11 @@ QMAKE_EXTRA_COMPILERS += bisonheader
 
 HEADERS += \
     src/Analyzer/Rule.h \
+    src/Analyzer/StdType.h \
     src/CppConstructs/FunctionsSrc.h \
     src/Generator/CalcSizeHelper.h \
     src/Generator/CodeGenerator.h \
+    src/Generator/ConstantsDescription.h \
     src/Generator/MsgHandlerGen.h \
     src/Generator/RulesDefinedMessage.h \
     src/Generator/StdTypeHandler.h \
@@ -70,8 +72,10 @@ HEADERS += \
 
 SOURCES += \
     src/Analyzer/Rule.cpp \
+    src/Analyzer/StdType.cpp \
     src/Generator/CalcSizeHelper.cpp \
     src/Generator/CodeGenerator.cpp \
+    src/Generator/ConstantsDescription.cpp \
     src/Generator/MsgHandlerGen.cpp \
     src/Generator/StdTypeHandler.cpp \
     src/Utils/StringUtils.cpp \

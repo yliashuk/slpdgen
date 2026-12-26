@@ -24,6 +24,7 @@ set(SOURCES
     src/Generator/MsgHandlerGen.cpp
     src/Generator/StdTypeHandler.cpp
     src/Utils/StringUtils.cpp
+    src/Analyzer/StdType.cpp
     src/Analyzer/Formater.cpp
     src/Analyzer/StructFieldData.cpp
     src/CppConstructs/ForLoopCpp.cpp
@@ -34,6 +35,7 @@ set(SOURCES
     src/Generator/ComplexTypeDescription.cpp
     src/Generator/EnumDescription.cpp
     src/Generator/SizeExpr.cpp
+    src/Generator/ConstantsDescription.cpp
     ${FLEX_lexer_OUTPUTS}
     ${BISON_parser_OUTPUTS}
 )
@@ -49,6 +51,7 @@ set(HEADERS
     src/Utils/AutoEndlStream.h
     src/Utils/ContainerUtils.h
     src/Utils/StringUtils.h
+    src/Analyzer/StdType.h
     src/Analyzer/Analyzer.h
     src/Analyzer/Formater.h
     src/Analyzer/Generics.h
@@ -61,6 +64,7 @@ set(HEADERS
     src/Generator/ComplexTypeDescription.h
     src/Generator/EnumDescription.h
     src/Generator/SizeExpr.h
+    src/Generator/ConstantsDescription.h
     src/AppOptions.h
     src/VersionInfo.h
 )

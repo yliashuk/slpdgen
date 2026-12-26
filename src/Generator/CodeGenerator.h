@@ -14,6 +14,7 @@
 #include "RulesDefinedMessage.h"
 #include "MsgHandlerGen.h"
 #include "StdTypeHandler.h"
+#include "ConstantsDescription.h"
 
 using namespace CppConstructs;
 
@@ -30,6 +31,7 @@ private:
     vector<pair<string,FieldType>> _types;
     vector<ComplexTypeDescription> _structDeclarations;
     ComplexTypeDescription _header;
+    ConstantsDescription _constants;
     vector<EnumDescription> _enumDeclarations;
     Formater _exchangeDescription;
 

@@ -1,6 +1,7 @@
 #include "StdTypeHandler.h"
 #include <Utils/StringUtils.h>
 #include <CppConstructs/FunctionsSrc.h>
+#include "Analyzer/StdType.h"
 
 using namespace std;
 using namespace Utils;
@@ -14,20 +15,24 @@ optional<pair<string, SizeExprPtr> > StdTypeHandler::checkType(string slpdType, 
     if(slpdType == "f32")  return {{"float", 32_lit}};
     if(slpdType == "f64")  return {{"double", 64_lit}};
 
-    if(isSlpdType(slpdType))
-    {
-        size_t size = strtol(slpdType.substr(1, slpdType.size()).data(), NULL, 10);
-        string prefixT = slpdType[0] == 'u' ? "u" : "";
+    auto decomposed = StdType::decompose(slpdType);
+    if(!decomposed){return {};}
 
+    if(decomposed->isInteger())
+    {
+        size_t size = decomposed->bitsize;
+        string prefixT = decomposed->prefix;
+
+        auto cppType = intType(prefixT, roundUp(size));
         if(roundUp(size) != size && isArray) // use slpd_bit_field type for bit array elements
         {
-            string type = bitfieldArrayType({slpdType[0]}, size);
-            BitType bitType = {type, intType(prefixT, roundUp(size)), size};
+            string type = bitfieldArrayType(prefixT, size);
+            BitType bitType = {type, cppType, size};
             if(!contains(_bitFieldTypes, bitType)){ _bitFieldTypes += bitType; }
 
             return {{type, Literal::create(size)}};
         } else {
-            return {{intType(prefixT, roundUp(size)), Literal::create(size)}};
+            return {{cppType, Literal::create(size)}};
         }
     }
     return {};
@@ -42,6 +47,7 @@ size_t StdTypeHandler::roundUp(size_t number)
 
 string StdTypeHandler::intType(string prefixT, size_t size)
 {
+    prefixT = prefixT == "u" ? "u" : "";
     return fmt("%sint%s_t", {prefixT, to_string(size)});
 }
 
@@ -87,17 +93,6 @@ string StdTypeHandler::slpdToAlignedCppType(string stdSlpdType)
         return intType(prefixT, roundUp(size));
     }
     return "";
-}
-
-bool StdTypeHandler::isSlpdType(string type)
-{
-    if(type.size() < 2 && type.size() > 3){ return false;}
-    if(!contains(Strings{"s", "i", "u"}, {type[0]})) {return false;}
-    for(auto it = type.begin() + 1; it != type.end(); ++it)
-    {
-        if(!isdigit(*it)) {return false;}
-    }
-    return true;
 }
 
 bool StdTypeHandler::BitType::operator==(const StdTypeHandler::BitType& type) const

@@ -38,6 +38,7 @@ extern "C"{
 %token KW_CODE
 %token KW_ENUM
 %token KW_STRUCT
+%token KW_CONST
 
 %token KW_S_BASE
 %token KW_S_DEFINITIONS
@@ -57,14 +58,16 @@ extern "C"{
 %token EMPTY
 %token REVERSE
 %token NONE
+%token STRING
 %token WORD
+%token FLOAT
 //u8 volume: from 0x00 to 0x0A
 %token LOCAL
 %token REMOTE
 %token FROM
 %token TO
 %expect 2
-%type <str> WORD
+%type <str> WORD STRING FLOAT const_val
 //%right WORD
 %start strt
 %%
@@ -160,6 +163,12 @@ s_definitions_contents:
                }
                enum_field_parse_input
                END_BLOCK
+             | KW_CONST WORD EQUAL const_val
+               {
+                    formater.addConstant($2, $4);
+               }
+
+const_val: WORD | STRING | FLOAT
 
 s_messages_contents_input:
              | s_messages_contents_input s_messages_contents
@@ -200,8 +209,19 @@ data_struct_field_parse:
                     dataStruct = builder.setArraySize(var).build();
                 else
                     dataStruct = builder.setArraySize($4).build();
-                auto status = formater.addStructField(strT, currBlockName, *dataStruct);
-                errorPrint(status);
+                for(auto field : Formater::desugarField(*dataStruct)){
+                    auto status = formater.addStructField(strT, currBlockName, field);
+                    errorPrint(status);
+                }
+            }
+          | WORD WORD LSQB RSQB
+            {
+                auto builder = FieldInfoBuilder().setCommon($1, $2);
+                auto dataStruct = builder.setArraySize("u8").build();
+                for(auto field : Formater::desugarField(*dataStruct)){
+                    auto status = formater.addStructField(strT, currBlockName, field);
+                    errorPrint(status);
+                }
             }
           | WORD WORD EQUAL WORD
             {
@@ -251,7 +271,6 @@ enum_field_parse:
                 auto status = formater.addEnumField(enmType,currBlockName, $1, GetNum($3));
                 errorPrint(status);
             }
-
 
 rules_parse_input:
           | rules_parse_input rules_parse

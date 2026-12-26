@@ -14,6 +14,7 @@ extern int curr_line;
 "CODE"         {return KW_CODE;}
 "enum"         {return KW_ENUM;}
 "struct"       {return KW_STRUCT;}
+"const"        {return KW_CONST;}
 
 "BASE"         {return KW_S_BASE;}
 "DEFINITIONS"  {return KW_S_DEFINITIONS;}
@@ -27,8 +28,9 @@ extern int curr_line;
 "none"         {return NONE;}
 "local"        {return LOCAL;}
 "remote"       {return REMOTE;}
-[_0-9a-zA-Z][_a-zA-Z0-9]*  {yylval.str=strdup(yytext); return WORD;}
-
+\"[^"]*\"      {yylval.str=strdup(yytext); return STRING;}
+[-]?[_0-9a-zA-Z][_a-zA-Z0-9]*  {yylval.str=strdup(yytext); return WORD;}
+[-]?[0-9]+[.][0-9]*  {yylval.str=strdup(yytext); return FLOAT;}
 "{"             {return ST_BLOCK;}
 "}"             {return END_BLOCK;}
 "["             {return LSQB;}

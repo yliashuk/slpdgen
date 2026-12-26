@@ -99,4 +99,12 @@ static char* allocate(size_t size)
     return tmp;
 })";
 
+const std::string ClampFun = R"(
+template<size_t bits>
+inline constexpr size_t clamp_bits(size_t value)
+{
+    constexpr auto max = ~0ull >> (64 - bits);
+    return max > value ? value : max;
+})";
+
 #endif // FUNCTIONSSRC_H
