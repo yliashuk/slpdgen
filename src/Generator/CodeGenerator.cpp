@@ -11,6 +11,10 @@ CodeGenerator::CodeGenerator(AppOptions options, Formater exchangeDescription)
 
 void CodeGenerator::generate()
 {
+    CalcSizeHelper::SetOptions(_options);
+    _constants.setOption(_options);
+    _constants.setConstants(_exchangeDescription.constantsList);
+
     for(auto info: _exchangeDescription.codeList)
     {
         auto decl = enumDecl(info, EnumerableType::Code);
@@ -278,6 +282,10 @@ void CodeGenerator::generateHeader()
         out << addrDecl().declaration();
     }
 
+    if(_constants.hasConstants()){
+        out << _constants.declaration();
+    }
+
     for(auto var : _enumDeclarations) {
         out << var.declaration();
     }
@@ -343,6 +351,11 @@ void CodeGenerator::generateCppHeader()
     if(!localParams().getFields().empty()) {
         out << localParams().declaration();
     }
+
+    if(_constants.hasConstants()){
+        out << _constants.declaration();
+    }
+
     for(auto var : _enumDeclarations) {
         out << var.declaration();
     }

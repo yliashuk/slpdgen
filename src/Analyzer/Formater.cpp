@@ -1,4 +1,5 @@
 ﻿#include "Formater.h"
+#include "StdType.h"
 #include "Utils/StringUtils.h"
 
 using namespace Utils;
@@ -127,11 +128,30 @@ ComplexStatus Formater::addRule(Rule rule, bool hasReverse)
     return error;
 }
 
+ComplexStatus Formater::addConstant(string name, string value)
+{
+    constantsList.push_back({name, value});
+    return ComplexStatus{Status::Ok, name};
+}
+
 string Formater::toJson() const
 {
     auto jStr = [](auto opt){ return opt ? fmt("\"%s\"", {*opt}) : "null"; };
     auto jNum = [](auto opt){ return opt ? to_string(*opt) : "null"; };
     auto checkAndAddCommas = [](string& s){s = s.empty() ? s : s + ",\n";};
+
+    auto jConsts = [&checkAndAddCommas](const auto& slpdConsts) {
+        string jObj;
+        for(const auto& constant : slpdConsts)
+        {
+            string jConstant = fmt("\"name\": \"%s\",\n", {constant.name});
+            jConstant += fmt("\"value\": %s\n", {constant.value});
+
+            checkAndAddCommas(jObj);
+            jObj += (fmt("{\n%s}", {jConstant}));
+        }
+        return jObj;
+    };
 
     auto jEnums = [&jNum, &checkAndAddCommas](const auto& slpdEnums) {
         string jObj;
@@ -168,8 +188,8 @@ string Formater::toJson() const
                 string jField;
                 jField += fmt("\t\"name\": \"%s\",\n", {info.name});
                 jField += fmt("\t\"type\": \"%s\",\n", {info.type});
-                jField += fmt("\t\"sizeVar\": %s,\n", {jStr(info.sizeVar)});
-                jField += fmt("\t\"constantSize\": %s,\n", {jNum(info.constantSize)});
+                jField += fmt("\t\"sizeVar\": %s,\n", {jStr(info.lenField)});
+                jField += fmt("\t\"constantSize\": %s,\n", {jNum(info.constantLen)});
                 jField += fmt("\t\"specialType\": %s,\n", {jStr(info.specialType)});
                 jField += fmt("\t\"initValue\": %s,\n", {jNum(info.initValue)});
                 jField += fmt("\t\"fromVal\": %s,\n", {jNum(info.fromVal)});
@@ -205,12 +225,29 @@ string Formater::toJson() const
     string json;
     json += fmt("\n\"type\": [\n%s],", {jEnums(typeList)});
     json += fmt("\n\"code\": [\n%s],", {jEnums(codeList)});
+    json += fmt("\n\"consts\": [\n%s],", {jConsts(constantsList)});
     json += fmt("\n\"enums\": [\n%s],", {jEnums(enumList)});
     json += fmt("\n\"header\": [\n%s],", {jStructs(headerList)});
     json += fmt("\n\"structs\": [\n%s],", {jStructs(structList)});
     json += fmt("\n\"messages\": [\n%s],", {jStructs(packetList)});
     json += fmt("\n\"rules\": [\n%s]", {jRules(rules)});
     return fmt("{%s}", {json});
+}
+
+std::vector<FieldInfo> Formater::desugarField(FieldInfo field)
+{
+    if(!field.lenField) {return {field};}
+
+    auto lenField = *field.lenField;
+    if(StdType::isUnsigned(lenField))
+    {
+        auto newName = field.name + "_len";
+        auto len = *FieldInfoBuilder().setCommon(lenField, newName).build();
+        field.lenField = newName;
+        return {len, field};
+    }
+
+    return {field};
 }
 
 ComplexStatus Formater::checkRule(Rule rule)

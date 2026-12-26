@@ -1,5 +1,10 @@
 #include "CalcSizeHelper.h"
 
+void CalcSizeHelper::SetOptions(AppOptions options)
+{
+    _options = options;
+}
+
 Strings CalcSizeHelper::calcSizeLoop(string typePrefix, ComplexField field,
                                  FunType type)
 {
@@ -22,8 +27,8 @@ CalcSizeHelper::calcStructSize(string typePrefix, ComplexField field,
     if(type == Ser)
     {
         string arrIndex = isInLoop ? "[i]" : string{};
-        string funParam = "&str->" + field.name + arrIndex;
-        callCalcFun = fmt("size += %s(%s);", {calcFunName, funParam});
+        string srcField = fmt("&str->%s" + arrIndex,{field.name});
+        callCalcFun = fmt("size_r += %s(%s);", {calcFunName, srcField});
     }
     else if (type == Des)
     {
@@ -53,7 +58,7 @@ string CalcSizeHelper::calcSizeFunName(string name, FunType type)
 string
 CalcSizeHelper::calcSimpeTypeSize(ComplexField field, FunType type)
 {
-    string sumVar = type == Ser ? "size" : "c_size.r";
+    string sumVar = type == Ser ? "size_r" : "c_size.r";
     string res = sumVar + " += " + fieldSize(field, type);
     if(field.info.isArray())
     {
@@ -109,6 +114,18 @@ Strings CalcSizeHelper::cSizeDef()
     return str.declaration();
 }
 
+SizeExprPtr CalcSizeHelper::arrayElementCount(const FieldInfo &info)
+{
+    if(info.hasDynamicSize())
+    {
+        auto prefix = _options.isC ? "str->" : "";
+        return Variable::create(prefix + *info.lenField);
+    } else {
+        return Literal::create(*info.constantLen);
+    }
+    return 0_lit;
+}
+
 ForLoopCpp CalcSizeHelper::calcSizeLoopDecl(ComplexField field, FunType type)
 {
     string init =  "size_t i = 0";
@@ -142,10 +159,10 @@ string CalcSizeHelper::fieldSize(ComplexField field, FunType type)
     auto bitSize = field.bitSize->toString();
     auto elementCount = field.arrayElementCount->toString();
     // write the fix size for static array field or var names for dynamic
-    auto size = isArray ? (isDynamic ? *field.info.sizeVar : elementCount) : bitSize;
+    auto size = isArray ? (isDynamic ? *field.info.lenField : elementCount) : bitSize;
 
     // generate like
-    if(isDynamic && type == Ser) {
+    if(!_options.isCpp && isDynamic && type == Ser) {
         size = "str->" + size;
     }
 

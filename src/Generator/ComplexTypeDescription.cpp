@@ -90,11 +90,7 @@ void ComplexTypeDescription::addField(StructFieldInfo info,
     field.type.second = type.second;
 
     if(info.second.isArray()) {
-        if(info.second.hasDynamicSize()) {
-            field.arrayElementCount = Variable::create("str->" + *info.second.sizeVar);
-        } else {
-            field.arrayElementCount = Literal::create(*info.second.constantSize);
-        }
+        field.arrayElementCount = CalcSizeHelper::arrayElementCount(info.second);
         field.arrayElementSize = fieldSize;
         field.bitSize = field.arrayElementSize * field.arrayElementCount;
     }
@@ -118,32 +114,27 @@ vector<string> ComplexTypeDescription::declaration()
     StructCpp::Fields fields;
     for(auto field : _fields)
     {
-        string sizeVar = field.info.sizeVar.value_or("");
+        string sizeVar = field.info.lenField.value_or("");
         string fieldName = field.name;
         string type = field.type.first;
 
         bool isArray = field.info.isArray();
         bool isDynamicArray = isArray && field.info.hasDynamicSize();
         bool isStaticArray = isArray && !isDynamicArray;
-        bool isArrayVarLen = this->isArrayVarLen(fieldName);
+        bool isLenField = this->isLenField(field);
 
-
-        bool isNotUsedVarLen = _options.isCpp && isArrayVarLen;
-        bool isPointerToArr = !_options.isCpp && isDynamicArray;
-
-        string comment = {};
-        if(isNotUsedVarLen || isPointerToArr)
-        {
-            string helpComm = fmt("%s[%s]", {fieldName, sizeVar});
-            string notUsedComm = "not used";
-            comment = isNotUsedVarLen ? notUsedComm : helpComm;
+        if(_options.isCpp && isLenField) {
+            continue;
         }
+
+        bool isPointerToArr = !_options.isCpp && isDynamicArray;
+        string comment = isPointerToArr ? fmt("%s[%s]", {fieldName, sizeVar}) : "";
 
         string typePrefix = fieldTypePrefix(field.type.second);
         bool isStd = field.type.second == FieldType::std;
 
         string fieldT = isStd ? type : typePrefix + "_" + type;
-        string len = to_string(*field.info.constantSize);
+        string len = to_string(*field.info.constantLen);
 
         if(_options.isCpp && isDynamicArray)
         {
@@ -230,22 +221,8 @@ vector<string> ComplexTypeDescription::sizeCalcFun(FunType type, bool hasStatic)
 
     if(type == Ser)
     {
-        // for suppress unused warning
-        body << "(void)str;";
-
-        if(_options.isCpp)
-        {
-            for(auto field : fields())
-            {
-                if(field.info.hasDynamicSize())
-                {
-                    body << fmt("str->%s = str->%s.size();",
-                    {*field.info.sizeVar, field.name});
-                }
-            }
-        }
-
-        body << "size_t size = 0;";
+        body << "(void)str;"; // for suppress unused warning
+        body << "size_t size_r = 0;";
     }
     else
     {
@@ -266,11 +243,16 @@ vector<string> ComplexTypeDescription::sizeCalcFun(FunType type, bool hasStatic)
 
         if(fldType != FieldType::Struct)
         {
-            if(type == Des && isArrayVarLen(field.name))
+            string name = field.name;
+            string fType = field.type.first;
+
+            if(type == Ser && _options.isCpp && isLenField(field))
             {
-                string name = field.name;
+                body << fmt("%s %s = %s;", {fType, name, containerLen(field)});
+            }
+            else if(type == Des && isLenField(field))
+            {
                 string size = field.bitSize->toString();
-                string fType = field.type.first;
                 string copyName = usedCopyMethod(field);
                 body << fmt("%s %s = 0;", {fType, name});
                 body << fmt("%s(&%s, 0, p, offset + c_size.r, %s);",
@@ -292,7 +274,7 @@ vector<string> ComplexTypeDescription::sizeCalcFun(FunType type, bool hasStatic)
         }
     }
 
-    string returnVarName = type == Ser ? "size" : "c_size";
+    string returnVarName = type == Ser ? "size_r" : "c_size";
     body << fmt("return %s;", {returnVarName});
 
     fun.setBody(body);
@@ -330,12 +312,32 @@ string ComplexTypeDescription::fieldTypePrefix(FieldType type)
     }
 }
 
-bool ComplexTypeDescription::isArrayVarLen(string name) const
+bool ComplexTypeDescription::isLenField(const ComplexField& lenField) const
 {
     for(const auto& field : _fields) {
-        if (field.info.sizeVar == name) { return true; }
+        if (field.info.lenField == lenField.name) { return true; }
     }
     return false;
+}
+
+ComplexField ComplexTypeDescription::getField(string name)
+{
+    for(const auto& field : _fields) {
+        if (field.info.name == name) { return field; }
+    }
+    return {};
+}
+
+string ComplexTypeDescription::containerLen(ComplexField lenField)
+{
+    ComplexField arrayField{};
+    for(const auto& field : _fields) {
+        if (field.info.lenField == lenField.name) {
+            arrayField = field;
+            break;
+        }
+    }
+    return fmt("str->%s.size()", {arrayField.name});
 }
 
 void ComplexTypeDescription::setSerdesDeclaration(Function &function, FunType type)
@@ -360,11 +362,14 @@ Strings ComplexTypeDescription::serArrayField(const ComplexField& field)
     const String& arrSize = field.arrayElementCount->toString();
     const String& arrName = field.name;
     const String& elementSize = field.arrayElementSize->toString();
+    bool isC = _options.isC;
     auto type = field.type.first;
     auto metaType = field.type.second;
     auto copyName = usedCopyMethod(field);
     Strings body;
     Strings loopBody;
+
+    string srcField = fmt("str->%s", {arrName});
 
     if(metaType != FieldType::Struct)
     {
@@ -374,25 +379,22 @@ Strings ComplexTypeDescription::serArrayField(const ComplexField& field)
             body << fmt("%s %s_value = 0;", {varType, arrName});
 
             string valueField = isCppBoolDynamicArray(field) ? "" : ".value";
-            loopBody << fmt("%s_value = str->%s[i]%{%s};", {arrName, arrName, valueField});
+            loopBody << fmt("%s_value = %s[i]%s;", {arrName, srcField, valueField});
             string copyFmt = "pos += %s(p, pos, &%s_value, 0, %s);";
             loopBody << fmt(copyFmt, {copyName, arrName, elementSize});
         } else if(isArrayAlignedField(field))
         {
-            bool isC = _options.isC;
-            string srcPtr = fmt("%sstr->%s%s", {isC ? "&" : "", arrName,
-                                                isC ? "[0]" : ".data()"});
-
+            string srcPtr = fmt(isC ? "&%s[0]" : "%s.data()", {srcField});
             string copyFmt = "pos += %s(p, pos, %s, 0, %s * %s);";
             body << fmt(copyFmt, {copyName, srcPtr, elementSize, arrSize});
         } else {
-            string copyFmt = "pos += %s(p, pos, &str->%s[i], 0, %s);";
-            loopBody << fmt(copyFmt, {copyName, arrName, elementSize});
+            string copyFmt = "pos += %s(p, pos, &%s[i], 0, %s);";
+            loopBody << fmt(copyFmt, {copyName, srcField, elementSize});
         }
     } else if(metaType == FieldType::Struct)
     {
         type = fmt("%s%s_%s",{_pSer, fieldTypePrefix(metaType), type});
-        loopBody << fmt("pos += %s(p, pos, &str->%s[i]);", {type, arrName});
+        loopBody << fmt("pos += %s(p, pos, &%s[i]);", {type, srcField});
     }
 
     if(!loopBody.empty())
@@ -414,8 +416,10 @@ Strings ComplexTypeDescription::desArrayField(const ComplexField &field)
     auto type = field.type.first;
     auto metaType = field.type.second;
     auto copyName = usedCopyMethod(field);
-
+    bool isC = _options.isC;
     bool isDynamicArray = field.info.hasDynamicSize();
+
+    string dstField = fmt("str->%s", {arrName});
 
     Strings body, loopBody;
 
@@ -434,24 +438,21 @@ Strings ComplexTypeDescription::desArrayField(const ComplexField &field)
             loopBody << fmt(copyFmt, {copyName, arrName, elementSize});
 
             string valueField = isCppBoolDynamicArray(field) ? "" : ".value";
-            loopBody << fmt("str->%s[i]%{%s} = %s_value;", {arrName, valueField, arrName});
+            loopBody << fmt("%s[i]%{%s} = %s_value;", {dstField, valueField, arrName});
         } else if(isArrayAlignedField(field))
         {
-            bool isC = _options.isC;
-            string dstPtr = fmt("%sstr->%s%s", {isC ? "&" : "", arrName,
-                                                isC ? "[0]" : ".data()"});
-
+            string dstPtr = fmt(isC ? "&%s[0]" : "%s.data()", {dstField});
             string copyFmt = "pos += %s(%s, 0, p, pos, %s * %s);";
             body << fmt(copyFmt, {copyName, dstPtr, elementSize, arrSize});
         } else {
-            string copyFmt = "pos += %s(&str->%s[i], 0, p, pos, %s);";
-            loopBody << fmt(copyFmt, {copyName, arrName, elementSize});
+            string copyFmt = "pos += %s(&%s[i], 0, p, pos, %s);";
+            loopBody << fmt(copyFmt, {copyName, dstField, elementSize});
         }
     }
     else if(metaType == FieldType::Struct)
     {
         type = fmt("%s%s_%s",{_pDes, fieldTypePrefix(metaType), type});
-        loopBody << fmt("pos += %s(p, pos, &str->%s[i], op_status);", {type, arrName});
+        loopBody << fmt("pos += %s(p, pos, &%s[i], op_status);", {type, dstField});
         loopBody << checkOpStatus();
     }
 
@@ -492,7 +493,8 @@ Strings ComplexTypeDescription::arrayFieldAllocation(const ComplexField &field)
 Strings ComplexTypeDescription::serSimpleField(const ComplexField &field)
 {
     auto metaType = field.type.second;
-    auto isBF = isSimpleBitField(field);
+    auto isBF = isSimpleBitField(field); // is bitfield
+    auto isCppLF = _options.isCpp && isLenField(field); // is cpp len field
     auto copyName = usedCopyMethod(field);
     auto type = field.type.first;
     const String& fieldName = field.name;
@@ -500,15 +502,18 @@ Strings ComplexTypeDescription::serSimpleField(const ComplexField &field)
 
     Strings body;
 
-    if(field.info.initValue) {
+    if(isCppLF) {
+        body << fmt("%s %s = %s;", {type, fieldName, containerLen(field)});
+    } else if(isBF) {
+        body << fmt("%s %s = str->%s;", {type, fieldName, fieldName});
+    } else if(field.info.initValue) {
         String value = to_string(*field.info.initValue);
         body << fmt("str->%s = %s;", {fieldName, value});
     }
 
     if(metaType != FieldType::Struct)
     {
-        if(isBF){body << fmt("%s %s = str->%s;", {type, fieldName, fieldName});}
-        string var = sc(isBF, {"%s", "str->%s"}, fieldName);
+        string var = sc(isBF || isCppLF, {"%s", "str->%s"}, fieldName);
         string copyFmt = "pos += %s(p, pos, &%s, 0, %s);";
         body << fmt(copyFmt, {copyName, var, fieldSize});
     } else if(metaType == FieldType::Struct) {
@@ -521,6 +526,8 @@ Strings ComplexTypeDescription::serSimpleField(const ComplexField &field)
 Strings ComplexTypeDescription::desSimpleField(const ComplexField &field)
 {
     auto metaType = field.type.second;
+    auto isBF = isSimpleBitField(field); // is bitfield
+    auto isCppLF = _options.isCpp && isLenField(field); // is cpp len field
     String type = field.type.first;
     auto typePrefix = fieldTypePrefix(metaType);
     auto copyName = usedCopyMethod(field);
@@ -530,13 +537,14 @@ Strings ComplexTypeDescription::desSimpleField(const ComplexField &field)
 
     if(metaType != FieldType::Struct)
     {
-        if(isSimpleBitField(field))
+        if(isBF || isCppLF)
         {
             body << fmt("%s %s = 0;", {type, fieldName});
             string copyFmt = "pos += %s(&%s, 0, p, pos, %s);";
             body << fmt(copyFmt, {copyName, fieldName, fieldSize});
-            body << fmt("str->%s = %s;", {fieldName, fieldName});
-        } else {
+            if(!isCppLF){body << fmt("str->%s = %s;", {fieldName, fieldName});}
+        }
+        else {
             string copyFmt = "pos += %s(&str->%s, 0, p, pos, %s);";
             body << fmt(copyFmt, {copyName, fieldName, fieldSize});
         }
@@ -563,8 +571,10 @@ Strings ComplexTypeDescription::desCheckInitValue(const ComplexField &field)
 Strings ComplexTypeDescription::desCheckValueRange(const ComplexField &field)
 {
     ConditionCpp statement;
-    auto st1 = fmt("str->%s < %s", {field.name, to_string(*field.info.fromVal)});
-    auto st2 = fmt("str->%s > %s", {field.name, to_string(*field.info.toVal)});
+    String val = (_options.isCpp && isLenField(field))
+                     ? field.name : fmt("str->%s", {field.name});
+    auto st1 = fmt("%s < %s", {val, to_string(*field.info.fromVal)});
+    auto st2 = fmt("%s > %s", {val, to_string(*field.info.toVal)});
 
     if(*field.info.fromVal == 0) {
         statement.addCase(st2, "*op_status = 0; return pos - offset;");
@@ -597,6 +607,9 @@ Function ComplexTypeDescription::compareFun()
     ConditionCpp statement;
     for(auto field : _fields)
     {
+        if(isLenField(field)) {
+            continue;
+        }
         auto cond = fmt("(obj1.%s == obj2.%s) == false", {field.name,
                                                           field.name});
         statement.addCase(cond, "return false;");

@@ -25,27 +25,20 @@ namespace Utils
     /// Returns formatted string using one of two templates based on condition
     String sc(bool condition, std::pair<String, String> fmtTemplates, String str);
 
-    template<typename T> Strings Stringifier(const T& t) {return t.toStrings();}
+    struct Stringifier
+    {
+        template<typename T>
+        Strings operator()(const T& t) const {return t.toStrings();}
+        const Strings& operator()(const Strings& s) const { return s; }
+    };
 
-    template<typename T, template<class...> class Container>
-    Strings fmt(const String& format, const Container<T>& argsPacks,
-                std::function<Strings(T)> toStrings = Stringifier<T>)
+    template<class Container, class F = Stringifier>
+    Strings fmt(const String& format, const Container& argsPacks, F toStrings = {})
     {
         Strings result;
         for (const auto& args : argsPacks)
         {
             result += fmt(format, toStrings(args));
-        }
-        return result;
-    }
-
-    template<template<class...> class Container>
-    Strings fmt(const String& format, const Container<Strings>& argsPacks)
-    {
-        Strings result;
-        for(const auto& args : argsPacks)
-        {
-            result += fmt(format, args);
         }
         return result;
     }

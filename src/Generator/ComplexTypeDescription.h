@@ -94,7 +94,9 @@ private:
 
     string fieldTypePrefix(FieldType type);
 
-    bool isArrayVarLen(string name) const;
+    ComplexField getField(string name);
+    bool isLenField(const ComplexField &lenField) const;
+    string containerLen(ComplexField lenField);
 
     void setSerdesDeclaration(Function& function, FunType type);
 
